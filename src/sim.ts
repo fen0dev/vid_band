@@ -1,4 +1,4 @@
-import { KIT_LAYOUT, strikesPiece, type KitPiece } from './kit'
+import { KIT_LAYOUT, stickOf, strikesFromAbove, type KitPiece } from './kit'
 import { keyAt, makePiano, placePiano, type PianoKey } from './piano'
 import { clamp, lengthToHz, midiFromDegree } from './pitch'
 import type { HandFrame } from './tracking/hands'
@@ -117,6 +117,36 @@ function segmentCross(
     return { u, near: true }
   }
   return null
+}
+
+function stringFrame(t: Thread, aspect: number) {
+  const sx = (t.bx - t.ax) * aspect
+  const sy = t.by - t.ay
+  const len = Math.hypot(sx, sy) || 1
+  return { ux: sx / len, uy: sy / len }
+}
+
+/** How much of the fingertip move crosses the string, against sliding along it. */
+function strokeAxes(
+  prev: { x: number; y: number },
+  cur: { x: number; y: number },
+  t: Thread,
+  aspect: number,
+) {
+  const { ux, uy } = stringFrame(t, aspect)
+  const dx = (cur.x - prev.x) * aspect
+  const dy = cur.y - prev.y
+  return {
+    along: Math.abs(dx * ux + dy * uy),
+    perp: Math.abs(-uy * dx + ux * dy),
+  }
+}
+
+function touchOf(voice: VoiceId) {
+  if (voice === 'harp') return { speed: 0.26, cross: 0.007, hold: 0.07, gain: 1.05, floor: 0.3 }
+  if (voice === 'guitar' || voice === 'electric') return { speed: 0.36, cross: 0.009, hold: 0.08, gain: 1.15, floor: 0.34 }
+  if (voice === 'bell') return { speed: 0.7, cross: 0.02, hold: 0.24, gain: 1.55, floor: 0.5 }
+  return { speed: 0.42, cross: 0.011, hold: 0.1, gain: 1.3, floor: 0.35 }
 }
 
 function inside(x: number, y: number, r: Rect) {
@@ -541,9 +571,18 @@ export class Instrument {
         const target = clamp(stretch / Math.max(0.05, settings.tension), 0, 1.35)
         t.tension += (target - t.tension) * (1 - Math.exp(-dt * 14))
       }
+      let bowDraw = 0
+      if (t.voice === 'bow' && t.settled && pa.ok && pb.ok) {
+        const { ux, uy } = stringFrame(t, aspect)
+        const rvx = (pb.vx - pa.vx) * aspect
+        const rvy = pb.vy - pa.vy
+        const along = rvx * ux + rvy * uy
+        const perp = -uy * rvx + ux * rvy
+        bowDraw = Math.max(Math.abs(lenVel), Math.hypot(perp, along * 0.35))
+      }
       const bowTarget =
         t.settled && t.voice === 'bow' && !t.frozenA && !t.frozenB
-          ? clamp(Math.max(0, lenVel) / 0.5, 0, 1)
+          ? clamp(bowDraw / 0.42, 0, 1)
           : 0
       t.bow += (bowTarget - t.bow) * (1 - Math.exp(-dt * 8))
 
@@ -621,30 +660,31 @@ export class Instrument {
     const seen = new Set<string>()
     for (const hand of hands) {
       if (!hand.present) continue
-      for (const tip of FINGERS) {
-        const lm = hand.landmarks[tip]
-        if (!lm || lm.c < 0.6) continue
-        const id = `${hand.id}:${tip}`
-        seen.add(id)
-        const prev = this.stickPrev.get(id)
-        const cur = { x: lm.x, y: lm.y }
-        if (prev) {
-          const travel = Math.hypot(cur.x - prev.x, cur.y - prev.y)
-          if (travel > 0.004) {
-            for (const piece of this.kit) {
-              if (!strikesPiece(prev, cur, piece)) continue
-              const token = `${piece.id}:${hand.id}`
-              if (this.time - (this.lastHit.get(token) ?? -1) < 0.07) continue
-              this.lastHit.set(token, this.time)
-              const strength = clamp(0.4 + travel * 9, 0.4, 1)
-              piece.serial += 1
-              piece.strength = strength
-              piece.energy = Math.min(1, piece.energy + strength)
-            }
+      const stick = stickOf(hand.landmarks)
+      if (!stick) continue
+      const id = hand.id
+      seen.add(id)
+      const prev = this.stickPrev.get(id)
+      const cur = stick.tip
+      if (prev) {
+        const travel = Math.hypot(cur.x - prev.x, cur.y - prev.y)
+        const speed = travel / Math.max(dt, 1e-3)
+        if (speed >= 0.28) {
+          for (const piece of this.kit) {
+            if (!strikesFromAbove(prev, cur, piece)) continue
+            const inward = (cur.x - prev.x) * (piece.x - prev.x) + (cur.y - prev.y) * (piece.y - prev.y)
+            if (inward <= 0) continue
+            const token = `${piece.id}:${hand.id}`
+            if (this.time - (this.lastHit.get(token) ?? -1) < 0.08) continue
+            this.lastHit.set(token, this.time)
+            const strength = clamp((speed - 0.28) / 1.6, 0.22, 1)
+            piece.serial += 1
+            piece.strength = strength
+            piece.energy = Math.min(1, piece.energy + strength)
           }
         }
-        this.stickPrev.set(id, cur)
       }
+      this.stickPrev.set(id, cur)
     }
     for (const id of this.stickPrev.keys()) {
       if (!seen.has(id)) this.stickPrev.delete(id)
@@ -666,25 +706,31 @@ export class Instrument {
           this.pianoPrev.set(id, { x: lm.x, y: lm.y })
           continue
         }
-        let last = keyAt(prev.x, prev.y, this.piano)?.midi ?? null
-        const steps = 6
-        for (let i = 1; i <= steps; i++) {
-          const t = i / steps
-          const x = prev.x + (lm.x - prev.x) * t
-          const y = prev.y + (lm.y - prev.y) * t
-          const key = keyAt(x, y, this.piano)
-          const midi = key?.midi ?? null
-          if (key && midi !== last) {
-            const token = `p${key.midi}:${hand.id}`
-            if (this.time - (this.lastHit.get(token) ?? -1) >= 0.045) {
-              this.lastHit.set(token, this.time)
-              const travel = Math.hypot(lm.x - prev.x, lm.y - prev.y)
-              key.serial += 1
-              key.strength = clamp(0.45 + travel * 8, 0.45, 1)
-              key.energy = 1
+        const dx = lm.x - prev.x
+        const dy = lm.y - prev.y
+        const press = dy > 0.0035 && dy >= Math.abs(dx) * 0.4
+        const gliss = Math.abs(dx) > 0.008 && Math.abs(dx) > Math.abs(dy) * 0.85
+        if (press || gliss) {
+          let last = keyAt(prev.x, prev.y, this.piano)?.midi ?? null
+          const steps = 6
+          for (let i = 1; i <= steps; i++) {
+            const t = i / steps
+            const x = prev.x + dx * t
+            const y = prev.y + dy * t
+            const key = keyAt(x, y, this.piano)
+            const midi = key?.midi ?? null
+            if (key && midi !== last) {
+              const token = `p${key.midi}:${hand.id}`
+              if (this.time - (this.lastHit.get(token) ?? -1) >= 0.05) {
+                this.lastHit.set(token, this.time)
+                const speed = Math.hypot(dx, dy) / Math.max(dt, 1e-3)
+                key.serial += 1
+                key.strength = gliss && !press ? 0.52 : clamp(0.32 + speed / 2.1, 0.32, 1)
+                key.energy = 1
+              }
             }
+            last = midi
           }
-          last = midi
         }
         this.pianoPrev.set(id, { x: lm.x, y: lm.y })
       }
@@ -712,11 +758,15 @@ export class Instrument {
             if (!t.anchored || !t.settled || t.dismissing) continue
             const hit = segmentCross(prev, cur, t, aspect)
             if (hit == null) continue
-            if (hit.near ? speed < 0.45 : travel < 0.012) continue
+            const { along, perp } = strokeAxes(prev, cur, t, aspect)
+            if (perp < along * 0.72) continue
+            const touch = touchOf(t.voice)
+            if (t.voice === 'bell' && speed < touch.speed) continue
+            if (hit.near ? speed < touch.speed : perp < touch.cross) continue
             const token = `${t.id}:${hand.id}`
-            if (this.time - (this.lastHit.get(token) ?? -1) < 0.09) continue
+            if (this.time - (this.lastHit.get(token) ?? -1) < touch.hold) continue
             this.lastHit.set(token, this.time)
-            this.excite(t, clamp(speed / 1.35, 0.35, 1), hit.u)
+            this.excite(t, clamp(speed / touch.gain, touch.floor, 1), hit.u)
           }
         }
         this.tipPrev.set(id, cur)

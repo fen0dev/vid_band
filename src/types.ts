@@ -65,7 +65,7 @@ export const VOICES: { id: VoiceId; name: string; line: string }[] = [
   { id: 'guitar', name: 'Chitarra', line: 'Sei corde ferme. Un dito le pizzica.' },
   { id: 'electric', name: 'Elettrica', line: 'Le stesse corde, più lunghe e graffianti.' },
   { id: 'drums', name: 'Batteria', line: 'Il drum-set in scena. Le dita sono le bacchette.' },
-  { id: 'piano', name: 'Piano', line: 'Due ottave. Le dita sui tasti.' },
+  { id: 'piano', name: 'Piano', line: 'Due ottave di vetro. Le dita restano visibili.' },
 ]
 
 export const SCALES: { id: ScaleId; name: string }[] = [

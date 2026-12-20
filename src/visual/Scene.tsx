@@ -3,6 +3,8 @@ import { useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { live } from '../engine'
+import { stickOf } from '../kit'
+import { keyAt } from '../piano'
 import { useStore } from '../store'
 import { HAND_LINKS, type HandFrame } from '../tracking/hands'
 
@@ -187,6 +189,8 @@ function Stage() {
     cam.far = 40
     cam.position.set(0, 0, 10)
     cam.lookAt(0, 0, 0)
+    cam.zoom = 1
+    cam.rotation.z = 0
     cam.updateProjectionMatrix()
 
     const settings = useStore.getState()
@@ -458,7 +462,7 @@ function makeKit() {
   root.add(lines)
   const sticks: THREE.Mesh[] = []
   const stickMat = mat('#f6f1e7', 0.9, false)
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 2; i++) {
     const stick = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), stickMat)
     stick.visible = false
     stick.frustumCulled = false
@@ -470,8 +474,6 @@ function makeKit() {
   root.userData.stands = lines
   return root
 }
-
-const STICK_JOINTS: [number, number][] = [[5, 8], [9, 12], [13, 16], [17, 20]]
 
 function DrumKit() {
   const root = useMemo(() => makeKit(), [])
@@ -504,77 +506,219 @@ function DrumKit() {
     pos.needsUpdate = true
     let n = 0
     for (const hand of live.hands) {
-      if (!hand.present) continue
-      for (const [joint, tip] of STICK_JOINTS) {
-        const stick = sticks[n++]
-        if (!stick) continue
-        const a = hand.landmarks[joint]
-        const b = hand.landmarks[tip]
-        if (!a || !b || b.c < 0.6) {
-          stick.visible = false
-          continue
-        }
-        const A = toWorld(a.x, a.y, 0, aspect)
-        const B = toWorld(b.x, b.y, 0, aspect)
-        const len = Math.hypot(B.x - A.x, B.y - A.y)
-        stick.visible = len > 0.01
-        stick.position.set((A.x + B.x) / 2, (A.y + B.y) / 2, 0.35)
-        stick.rotation.z = Math.atan2(B.y - A.y, B.x - A.x) - Math.PI / 2
-        stick.scale.set(0.014, len, 1)
+      const mesh = sticks[n++]
+      if (!mesh) continue
+      const held = hand.present ? stickOf(hand.landmarks) : null
+      if (!held) {
+        mesh.visible = false
+        continue
       }
+      const A = toWorld(held.butt.x, held.butt.y, 0, aspect)
+      const B = toWorld(held.tip.x, held.tip.y, 0, aspect)
+      const len = Math.hypot(B.x - A.x, B.y - A.y)
+      mesh.visible = len > 0.02
+      mesh.position.set((A.x + B.x) / 2, (A.y + B.y) / 2, 0.42)
+      mesh.rotation.z = Math.atan2(B.y - A.y, B.x - A.x) - Math.PI / 2
+      mesh.scale.set(0.012, len, 1)
     }
     for (; n < sticks.length; n++) sticks[n].visible = false
   })
   return <primitive object={root} />
 }
 
-function keyColor(black: boolean, tonic: boolean, scaleTone: boolean, energy: number) {
-  if (energy > 0.15) return '#fff8ee'
-  if (tonic) return black ? '#e0b56a' : '#f0c27a'
-  if (scaleTone) return black ? '#5a5146' : '#f4efe4'
-  return black ? '#2a241c' : '#cfc6b8'
+const PIANO_TIPS = [8, 12, 16, 20]
+
+type GlassKey = { fill: THREE.Mesh; edge: THREE.LineSegments }
+
+function glassLook(black: boolean, tonic: boolean, scaleTone: boolean, energy: number, hover: boolean) {
+  const hot = Math.min(1, Math.max(0, energy))
+  let color = black ? '#8e98a6' : '#b7c0cc'
+  let fill = 0
+  let line = black ? 0.34 : 0.22
+  if (scaleTone) {
+    color = black ? '#d5e4f8' : '#e4eef8'
+    line = black ? 0.62 : 0.46
+  }
+  if (tonic) {
+    color = '#f0c27a'
+    line = 0.82
+  }
+  if (hover && hot < 0.25) {
+    fill = 0.07
+    line = Math.max(line, 0.92)
+  }
+  if (hot > 0.04) {
+    if (hot > 0.4) color = '#fff8ee'
+    fill = 0.05 + hot * 0.38
+    line = Math.max(line, 0.55 + hot * 0.45)
+  }
+  return { color, fill, line }
+}
+
+function makeGlassKey(order: number, fillGeo: THREE.PlaneGeometry, edgeGeo: THREE.EdgesGeometry): GlassKey {
+  const fill = new THREE.Mesh(
+    fillGeo,
+    new THREE.MeshBasicMaterial({
+      color: '#e4eef8',
+      transparent: true,
+      opacity: 0,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  )
+  const edge = new THREE.LineSegments(
+    edgeGeo,
+    new THREE.LineBasicMaterial({
+      color: '#e4eef8',
+      transparent: true,
+      opacity: 0.4,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  )
+  fill.frustumCulled = false
+  edge.frustumCulled = false
+  fill.renderOrder = order
+  edge.renderOrder = order + 1
+  return { fill, edge }
+}
+
+function paintGlass(skin: GlassKey, key: { black: boolean; tonic: boolean; scaleTone: boolean; energy: number; x: number; y: number; w: number; h: number }, hover: boolean, aspect: number) {
+  const look = glassLook(key.black, key.tonic, key.scaleTone, key.energy, hover)
+  const p = toWorld(key.x + key.w / 2, key.y + key.h / 2, 0, aspect)
+  const z = key.black ? 0.3 : 0.18
+  const sx = Math.max(0.001, key.w * 2 * aspect * 0.96)
+  const sy = Math.max(0.001, key.h * 2 * 0.98)
+  for (const mesh of [skin.fill, skin.edge]) {
+    mesh.visible = true
+    mesh.position.set(p.x, p.y, z)
+    mesh.scale.set(sx, sy, 1)
+  }
+  const fillMat = skin.fill.material as THREE.MeshBasicMaterial
+  const lineMat = skin.edge.material as THREE.LineBasicMaterial
+  fillMat.color.set(look.color)
+  fillMat.opacity = look.fill
+  lineMat.color.set(look.color)
+  lineMat.opacity = look.line
 }
 
 function PianoKeys() {
   const board = useMemo(() => {
     const group = new THREE.Group()
-    const whites: THREE.Mesh[] = []
-    const blacks: THREE.Mesh[] = []
-    const geo = new THREE.PlaneGeometry(1, 1)
+    const fillGeo = new THREE.PlaneGeometry(1, 1)
+    const edgeGeo = new THREE.EdgesGeometry(fillGeo)
+    const whites: GlassKey[] = []
+    const blacks: GlassKey[] = []
     for (let i = 0; i < 15; i++) {
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#cfc6b8', depthTest: false, toneMapped: false }))
-      mesh.frustumCulled = false
-      mesh.renderOrder = 3
-      group.add(mesh)
-      whites.push(mesh)
+      const skin = makeGlassKey(3, fillGeo, edgeGeo)
+      group.add(skin.fill, skin.edge)
+      whites.push(skin)
     }
     for (let i = 0; i < 10; i++) {
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#2a241c', depthTest: false, toneMapped: false }))
-      mesh.frustumCulled = false
-      mesh.renderOrder = 4
-      group.add(mesh)
-      blacks.push(mesh)
+      const skin = makeGlassKey(5, fillGeo, edgeGeo)
+      group.add(skin.fill, skin.edge)
+      blacks.push(skin)
     }
-    group.userData = { whites, blacks }
+    const rails = new THREE.BufferGeometry()
+    rails.setAttribute('position', new THREE.BufferAttribute(new Float32Array(4 * 3), 3))
+    const lip = new THREE.LineSegments(
+      rails,
+      new THREE.LineBasicMaterial({
+        color: '#f0c27a',
+        transparent: true,
+        opacity: 0.28,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    )
+    lip.frustumCulled = false
+    lip.renderOrder = 3
+    group.add(lip)
+    const tips: THREE.Mesh[] = []
+    for (let i = 0; i < 8; i++) {
+      const tip = new THREE.Mesh(
+        new THREE.CircleGeometry(0.011, 14),
+        new THREE.MeshBasicMaterial({
+          color: '#fff8ee',
+          transparent: true,
+          opacity: 0.9,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      )
+      tip.visible = false
+      tip.frustumCulled = false
+      tip.renderOrder = 6
+      group.add(tip)
+      tips.push(tip)
+    }
+    group.userData = { whites, blacks, lip, tips }
     return group
   }, [])
   useFrame(() => {
     const keys = live.piano
     const aspect = window.innerWidth / Math.max(1, window.innerHeight)
     board.visible = keys.length > 0
-    if (!keys.length) return
-    const whites = board.userData.whites as THREE.Mesh[]
-    const blacks = board.userData.blacks as THREE.Mesh[]
+    const tips = board.userData.tips as THREE.Mesh[]
+    if (!keys.length) {
+      tips.forEach((tip) => { tip.visible = false })
+      return
+    }
+    const under = new Set<number>()
+    let n = 0
+    for (const hand of live.hands) {
+      if (!hand.present) continue
+      for (const tipIndex of PIANO_TIPS) {
+        const lm = hand.landmarks[tipIndex]
+        const mark = tips[n++]
+        if (!mark) continue
+        if (!lm || lm.c < 0.6) {
+          mark.visible = false
+          continue
+        }
+        const p = toWorld(lm.x, lm.y, 0, aspect)
+        mark.visible = true
+        mark.position.set(p.x, p.y, 0.42)
+        const key = keyAt(lm.x, lm.y, keys)
+        if (key) under.add(key.midi)
+      }
+    }
+    for (; n < tips.length; n++) tips[n].visible = false
+    const whites = board.userData.whites as GlassKey[]
+    const blacks = board.userData.blacks as GlassKey[]
     let w = 0
     let b = 0
+    let top: { x: number; y: number } | null = null
+    let bottom: { x: number; y: number } | null = null
+    let right = 0
     for (const key of keys) {
-      const mesh = key.black ? blacks[b++] : whites[w++]
-      if (!mesh) continue
-      const p = toWorld(key.x + key.w / 2, key.y + key.h / 2, 0, aspect)
-      mesh.position.set(p.x, p.y, key.black ? 0.3 : 0.18)
-      mesh.scale.set(Math.max(0.001, key.w * 2 * aspect * (key.black ? 1 : 0.92)), Math.max(0.001, key.h * 2 * 0.98), 1)
-      const material = mesh.material as THREE.MeshBasicMaterial
-      material.color.set(keyColor(key.black, key.tonic, key.scaleTone, key.energy))
+      const skin = key.black ? blacks[b++] : whites[w++]
+      if (!skin) continue
+      paintGlass(skin, key, under.has(key.midi), aspect)
+      if (key.black) continue
+      const left = toWorld(key.x, key.y, 0, aspect)
+      const foot = toWorld(key.x, key.y + key.h, 0, aspect)
+      const end = toWorld(key.x + key.w, key.y, 0, aspect)
+      if (!top) top = left
+      if (!bottom) bottom = foot
+      right = end.x
+    }
+    const lip = board.userData.lip as THREE.LineSegments
+    const pos = lip.geometry.getAttribute('position') as THREE.BufferAttribute
+    if (top && bottom) {
+      pos.setXYZ(0, top.x, top.y, 0.16)
+      pos.setXYZ(1, right, top.y, 0.16)
+      pos.setXYZ(2, bottom.x, bottom.y, 0.16)
+      pos.setXYZ(3, right, bottom.y, 0.16)
+      pos.needsUpdate = true
     }
   })
   return <primitive object={board} />

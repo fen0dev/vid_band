@@ -1,6 +1,6 @@
 # Gesti
 
-I fili uniscono due polpastrelli. Restano finché non li sciogli o finché non escono dal tetto. Se lasci i polpastrelli, un filo già fermo resta in scena: non svanisce con le mani. L’arco è l’eccezione, e vive solo mentre lo tendi.
+I fili uniscono due polpastrelli. Restano finché non li sciogli o finché non escono dal tetto. Se lasci i polpastrelli, un filo già fermo resta in scena: non svanisce con le mani. L’arco è l’eccezione, e vive solo mentre lo muovi.
 
 ## Creare
 
@@ -16,22 +16,22 @@ Se l’altra mano sta già pizzicando, nasce anche un filo tra le due dita, da u
 
 Oltre la lunghezza a riposo il filo si tende. Lo spessore cala, il colore va dal bianco freddo all’oro e poi alla brace, la vibrazione si fa più fitta. In musica il bend non cambia nota di scala: la nota è quella della lunghezza a riposo.
 
-Con la voce **Arco** il suono vive solo mentre allunghi. Se ti fermi, decade.
+Con la voce **Arco** il suono vive mentre muovi le mani, in un senso e nell’altro, anche di traverso alla corda. Se ti fermi, decade.
 
 ## Suonare con un dito
 
-Per circa due secondi il filo segue la mano: puoi tenderlo e pizzicarlo di scatto. Poi, se le dita restano ferme, si attacca in quel punto e lo suoni attraversandolo con un polpastrello, come una corda di chitarra. Se lasci la presa prima, resta comunque dov’è e non svanisce se esci dall’inquadratura. Il punto in cui il dito la tocca è il punto del pizzico, e una passata orizzontale suona le corde una dopo l’altra. Le quattro dita della stessa mano contano come un solo passaggio, così il tremolio non spara più colpi sulla stessa corda.
+Per circa due secondi il filo segue la mano: puoi tenderlo e pizzicarlo di scatto. Poi, se le dita restano ferme, si attacca in quel punto e lo suoni attraversandolo con un polpastrello, come una corda di chitarra. Se lasci la presa prima, resta comunque dov’è e non svanisce se esci dall’inquadratura. Il punto in cui il dito la tocca è il punto del pizzico. Il gesto deve tagliare la corda: uno scivolamento lungo di essa non pizzica, una passata di traverso suona le corde una dopo l’altra. Le quattro dita della stessa mano contano come un solo passaggio, così il tremolio non spara più colpi sulla stessa corda. L’arpa accetta un pizzico più morbido. La campana vuole un colpo secco, e non ribatte subito.
 
 `5`, `6` e `7` (o i nomi nello studio) stendono un manico già pronto.
 
 - **Chitarra.** Sei corde verticali, voce di legno, accordo sulla scala scelta. La più grave è a sinistra.
 - **Elettrica.** Le stesse sei corde, sustain più lungo e un po’ di saturazione.
-- **Batteria.** Un drum-set: crash e charleston a sinistra, due tom, rullante, timpano, ride e cassa davanti. Le dita fanno da bacchette: quando un polpastrello entra in un pezzo, quello suona. Un colpo più lungo sul charleston lo apre un poco.
-- **Piano.** Due ottave, da Do4 a Do6, con i tasti neri sopra i bianchi. Il dito che entra in un tasto lo suona; un glissando percorre i tasti. Quelli della scala sono più chiari, la tonica è oro.
+- **Batteria.** Un drum-set aperto: crash e charleston a sinistra, due tom distanziati, rullante, timpano a destra, ride in alto, cassa davanti. Ogni pugno impugna una bacchetta, e suona solo la punta. Il colpo deve scendere sul pezzo: un movimento dal basso non conta. Una bacchetta ferma sulla pelle non ribatte, e la forza segue la velocità. Un colpo secco sul charleston lo apre un poco.
+- **Piano.** Due ottave, da Do4 a Do6. I tasti sono vetro: solo il contorno luminoso, così la camera e le dita restano visibili. I neri stanno sopra i bianchi. Il tasto sotto il polpastrello si accende appena; il colpo lo riempie di luce per un istante. Il dito suona premendo verso il basso; uno scorrimento laterale fa il glissando. Un tremolio fermo sul tasto non ribatte. Quelli della scala sono più chiari, la tonica è oro.
 
 Il manico non si scioglie con il palmo aperto: resta finché non premi `X` o **Sciogli**. Se cambi tra chitarra ed elettrica, le corde restano e cambia solo la voce. Batteria e piano prendono il posto di ogni filo: le altre voci escono di scena e non suonano più. Finché una delle due è selezionata, un pizzico non crea fili e `N` non ne aggiunge.
 
-Un filo creato col pizzico si attacca dopo circa due secondi fermo, oppure appena lasci la presa, e da lì si suona col dito. L’arco no: quello vive solo mentre lo tendi e non si attacca.
+Un filo creato col pizzico si attacca dopo circa due secondi fermo, oppure appena lasci la presa, e da lì si suona col dito. L’arco no: quello vive solo mentre lo muovi e non si attacca.
 
 ## Pizzicare
 

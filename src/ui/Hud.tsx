@@ -90,14 +90,14 @@ function KitNote() {
   if (voice === 'drums') {
     return (
       <p className="kit-note">
-        Crash e charleston a sinistra, cassa davanti, ride e timpano a destra. Le dita sono le bacchette.
+        Due bacchette, una per pugno. Il colpo conta solo se scende sul pezzo.
       </p>
     )
   }
   if (voice === 'piano') {
     return (
       <p className="kit-note">
-        Due ottave, da Do4 a Do6. I tasti della scala sono chiari, la tonica è oro. Le dita suonano.
+        Due ottave di vetro, da Do4 a Do6. Il tasto sotto il dito si accende. Scala chiara, tonica oro.
       </p>
     )
   }

@@ -9,7 +9,7 @@ npm run dev
 
 Apri l’indirizzo che stampa Vite, premi **Entra nel palco** e consenti la camera.
 
-Senza camera: `N` crea un filo, `P` lo pizzica, `5` stende la chitarra, `6` l’elettrica, `7` mette in scena la batteria, `8` il pianoforte. Le corde restano e si suonano passando un dito. Sulla batteria le dita sono le bacchette. `1`–`4` sono corda, arpa, arco e campana.
+Senza camera: `N` crea un filo, `P` lo pizzica, `5` stende la chitarra, `6` l’elettrica, `7` mette in scena la batteria, `8` il pianoforte. Le corde restano e si suonano passando un dito. Sulla batteria ogni pugno impugna una bacchetta. `1`–`4` sono corda, arpa, arco e campana.
 
 Il modello delle mani e il runtime sono già in `public/`. Dopo il primo `npm install` il palco funziona anche offline; i font di Google hanno un ricambio di sistema.
 
